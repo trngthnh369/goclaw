@@ -37,7 +37,7 @@ type Config struct {
 	APIKey    string
 	APIBase   string // custom endpoint (optional); must pass validateProviderURL
 	Voice     string // default "Kore"
-	Model     string // default "gemini-3.1-flash-tts-preview"
+	Model     string // default "gemini-3.8-flash-tts"
 	TimeoutMs int    // default 120000
 }
 

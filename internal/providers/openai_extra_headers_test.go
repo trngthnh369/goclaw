@@ -201,3 +201,55 @@ func TestNonKimi_ReasoningContentNotAddedWhenEmpty(t *testing.T) {
 		t.Error("non-kimi providers must not inject empty reasoning_content; key should be absent")
 	}
 }
+
+func TestGPT6_RequestBodyRules(t *testing.T) {
+	p := NewOpenAIProvider("openai", "sk", "https://api.openai.com/v1", "gpt-6.2-sol")
+
+	body := p.buildRequestBody("gpt-6.2-sol", ChatRequest{
+		Messages: []Message{{Role: "user", Content: "hi"}},
+		Options: map[string]any{
+			OptMaxTokens:     2048,
+			OptTemperature:   0.7,
+			OptThinkingLevel: "high",
+		},
+	}, true)
+
+	if body["max_completion_tokens"] != 2048 {
+		t.Errorf("max_completion_tokens = %v, want 2048", body["max_completion_tokens"])
+	}
+	if _, hasLegacy := body["max_tokens"]; hasLegacy {
+		t.Error("gpt-6.2-sol must not send max_tokens")
+	}
+	if _, hasTemp := body["temperature"]; hasTemp {
+		t.Errorf("gpt-6.2-sol must omit temperature, got %v", body["temperature"])
+	}
+	if body[OptReasoningEffort] != "high" {
+		t.Errorf("reasoning_effort = %v, want high", body[OptReasoningEffort])
+	}
+}
+
+func TestKimiCoding_K31Pro_ReasoningContentAndNoTemperature(t *testing.T) {
+	p := NewOpenAIProvider("kimi-coding", "sk", "https://api.kimi.com/coding/v1", "k3.1-pro").
+		WithProviderType("kimi_coding")
+
+	body := p.buildRequestBody("k3.1-pro", ChatRequest{
+		Messages: []Message{
+			{Role: "user", Content: "hi"},
+			{Role: "assistant", ToolCalls: []ToolCall{{ID: "call_1", Name: "exec", Arguments: map[string]any{}}}},
+			{Role: "tool", Content: "ok", ToolCallID: "call_1"},
+		},
+		Options: map[string]any{OptTemperature: 0.7},
+	}, true)
+
+	if _, hasTemp := body["temperature"]; hasTemp {
+		t.Errorf("kimi_coding k3.1-pro must omit temperature, got %v", body["temperature"])
+	}
+	msgs := body["messages"].([]map[string]any)
+	rc, present := msgs[1]["reasoning_content"]
+	if !present {
+		t.Fatalf("k3.1-pro assistant tool-call message must include reasoning_content; got %v", msgs[1])
+	}
+	if rc != "" {
+		t.Errorf("reasoning_content = %q, want empty string", rc)
+	}
+}

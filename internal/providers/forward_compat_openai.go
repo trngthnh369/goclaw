@@ -10,6 +10,9 @@ var openAIForwardCompatMap = map[string]struct {
 	Template string
 	Patch    *ModelSpec
 }{
+	"gpt-6": {
+		Template: "gpt-6.2-sol",
+	},
 	"gpt-5.5": {
 		Template: "gpt-5.5",
 	},

@@ -308,6 +308,9 @@ func (s *recordingBuiltinToolStore) Upsert(_ context.Context, _ []store.BuiltinT
 func (s *recordingBuiltinToolStore) Seed(_ context.Context, _ []store.BuiltinToolDef) error {
 	return nil
 }
+func (s *recordingBuiltinToolStore) Upsert(_ context.Context, _ []store.BuiltinToolDef) error {
+	return nil
+}
 func (s *recordingBuiltinToolStore) ListEnabled(_ context.Context) ([]store.BuiltinToolDef, error) {
 	return nil, nil
 }

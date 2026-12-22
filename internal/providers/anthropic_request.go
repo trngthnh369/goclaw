@@ -219,46 +219,114 @@ func (p *AnthropicProvider) buildRequestBody(model string, req ChatRequest, stre
 		}
 	}
 
-	// Enable extended thinking if thinking_level is set
+	// Enable extended/adaptive thinking if thinking_level is set
 	if level, ok := req.Options[OptThinkingLevel].(string); ok && level != "" && level != "off" {
-		budget := anthropicThinkingBudget(level)
-		body["thinking"] = map[string]any{
-			"type":          "enabled",
-			"budget_tokens": budget,
-		}
-		// Anthropic requires no temperature when thinking is enabled
-		delete(body, "temperature")
-		// Ensure max_tokens accommodates thinking budget + response
-		if maxTok, ok := body["max_tokens"].(int); !ok || maxTok < budget+4096 {
-			body["max_tokens"] = budget + 8192
+		if anthropicUsesAdaptiveThinking(model) {
+			body["thinking"] = map[string]any{"type": "adaptive"}
+			if effort := anthropicAdaptiveEffort(level); effort != "" {
+				body["output_config"] = map[string]any{"effort": effort}
+			}
+			// Anthropic rejects temperature when thinking is enabled (and on 4.6+ / 5.x in general).
+			delete(body, "temperature")
+			// Adaptive thinking tokens count against max_tokens; ensure headroom.
+			if maxTok, ok := body["max_tokens"].(int); !ok || maxTok < 16384 {
+				body["max_tokens"] = 16384
+			}
+		} else {
+			budget := anthropicThinkingBudget(level)
+			body["thinking"] = map[string]any{
+				"type":          "enabled",
+				"budget_tokens": budget,
+			}
+			// Anthropic requires no temperature when thinking is enabled
+			delete(body, "temperature")
+			// Ensure max_tokens accommodates thinking budget + response
+			if maxTok, ok := body["max_tokens"].(int); !ok || maxTok < budget+4096 {
+				body["max_tokens"] = budget + 8192
+			}
 		}
 	}
 
 	return body
 }
 
-// anthropicSkipsTemperature reports whether the Messages API rejects sampling
-// parameters for this model. Claude Opus/Sonnet 4.6+ and Opus 4.7+ return HTTP
-// 400 when temperature (and top_p/top_k) are included; omit them entirely.
-func anthropicSkipsTemperature(model string) bool {
+// parseClaudeMajorMinor extracts the family ("opus", "sonnet", "haiku", "fable"),
+// major version, and minor version from a Claude model ID (e.g. "claude-opus-4-7-20260501").
+func parseClaudeMajorMinor(model string) (family string, major, minor int, ok bool) {
 	m := strings.ToLower(model)
-	for _, family := range []string{"claude-opus-4-", "claude-sonnet-4-"} {
-		after, ok := strings.CutPrefix(m, family)
-		if !ok {
+	for _, f := range []string{"opus", "sonnet", "haiku", "fable"} {
+		after, matched := strings.CutPrefix(m, "claude-"+f+"-")
+		if !matched {
 			continue
 		}
-		minor := 0
-		for _, c := range after {
-			if c < '0' || c > '9' {
-				break
-			}
-			minor = minor*10 + int(c-'0')
+		maj, majLen := parseLeadingInt(after)
+		if majLen == 0 || majLen >= len(after) || after[majLen] != '-' {
+			continue
 		}
-		if minor >= 6 {
-			return true
+		minVal, minLen := parseLeadingInt(after[majLen+1:])
+		if minLen == 0 {
+			continue
 		}
+		return f, maj, minVal, true
 	}
-	return false
+	return "", 0, 0, false
+}
+
+func parseLeadingInt(s string) (val, n int) {
+	for _, c := range s {
+		if c < '0' || c > '9' {
+			break
+		}
+		val = val*10 + int(c-'0')
+		n++
+	}
+	return val, n
+}
+
+// anthropicSkipsTemperature reports whether the Messages API rejects sampling
+// parameters for this model. Claude Opus/Sonnet 4.6+, Opus 4.7+, and all 5.x
+// models return HTTP 400 when temperature (and top_p/top_k) are included.
+func anthropicSkipsTemperature(model string) bool {
+	family, major, minor, ok := parseClaudeMajorMinor(model)
+	if !ok {
+		return false
+	}
+	if major >= 5 {
+		return true
+	}
+	return major == 4 && minor >= 6 && (family == "opus" || family == "sonnet")
+}
+
+// anthropicUsesAdaptiveThinking reports whether the model uses adaptive thinking
+// (type: "adaptive" + output_config.effort) instead of manual budget_tokens.
+func anthropicUsesAdaptiveThinking(model string) bool {
+	family, major, minor, ok := parseClaudeMajorMinor(model)
+	if !ok {
+		return false
+	}
+	if major >= 5 {
+		return true
+	}
+	return major == 4 && minor >= 7 && (family == "opus" || family == "sonnet")
+}
+
+// anthropicAdaptiveEffort maps GoClaw thinking levels to Anthropic output_config.effort.
+// Returns "" for "none" or "auto" so output_config is omitted.
+func anthropicAdaptiveEffort(level string) string {
+	switch level {
+	case "minimal", "low":
+		return "low"
+	case "medium":
+		return "medium"
+	case "high":
+		return "high"
+	case "xhigh":
+		return "xhigh"
+	case "none", "auto":
+		return ""
+	default:
+		return "medium"
+	}
 }
 
 // anthropicThinkingBudget maps a thinking level to a token budget.

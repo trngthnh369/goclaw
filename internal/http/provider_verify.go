@@ -199,7 +199,15 @@ func isNonChatModel(model string) bool {
 	nonChatPrefixes := []string{
 		"veo-", "google/veo-",
 		"dall-e-", "imagen-", "google/imagen-",
+		"gpt-image-",
 		"gemini-2.5-flash-image", "google/gemini-2.5-flash-image",
+		"gemini-3-pro-image", "google/gemini-3-pro-image",
+		"gemini-3.1-flash-image", "google/gemini-3.1-flash-image",
+		"gemini-nano-banana", "google/gemini-nano-banana",
+		"gemini-omni-", "google/gemini-omni-",
+		"minimax-h3", "minimax-hailuo-", "image-01",
+		"wan2.",
+		"seedream-", "dola-seedream", "seedance-", "dreamina-seedance",
 		"grok-imagine", // xAI video generation (grok-imagine-video)
 		"grok-2-image", // xAI image generation
 	}

@@ -8,16 +8,24 @@ import (
 
 const (
 	dashscopeDefaultBase  = "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"
-	dashscopeDefaultModel = "qwen3-max"
+	dashscopeDefaultModel = "qwen4-max"
 )
 
 // dashscopeThinkingModels lists DashScope models that accept the
-// enable_thinking / thinking_budget parameters (Qwen3 open-weight and Qwen3.5 series).
+// enable_thinking / thinking_budget parameters (Qwen4, Qwen3.5+, and Qwen3 open-weight).
 // Models NOT in this set (e.g. qwen3-plus, qwen3-turbo) will silently
 // skip thinking injection to avoid API "model not supported" errors.
 var dashscopeThinkingModels = map[string]bool{
+	// Qwen4 & Qwen3.6/3.7 series — thinking + vision
+	"qwen4-max":       true,
+	"qwen3.7-max":     true,
+	"qwen3.7-plus":    true,
+	"qwen3.7-flash":   true,
+	"qwen3.6-plus":    true,
+	"qwen3.6-flash":   true,
 	// Qwen3.5 series — thinking + vision
 	"qwen3.5-plus":    true,
+	"qwen3.5-flash":   true,
 	"qwen3.5-turbo":   true,
 	// Qwen3 hosted
 	"qwen3-max":       true,

@@ -145,6 +145,11 @@ func SeedDefaultModels(r *InMemoryRegistry) {
 	for _, s := range []ModelSpec{
 		// TokenizerID "cl100k_base" is an approximation — Claude uses a proprietary tokenizer.
 		// Used for rough token estimation; actual counting should use provider-specific logic.
+		{ID: "claude-opus-5-6", Provider: "anthropic", ContextWindow: 1_000_000, MaxTokens: 128_000, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
+		{ID: "claude-sonnet-5-6", Provider: "anthropic", ContextWindow: 1_000_000, MaxTokens: 128_000, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
+		{ID: "claude-fable-5-2", Provider: "anthropic", ContextWindow: 1_000_000, MaxTokens: 128_000, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
+		{ID: "claude-haiku-5-5", Provider: "anthropic", ContextWindow: 1_000_000, MaxTokens: 64_000, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
+		{ID: "claude-opus-4-7", Provider: "anthropic", ContextWindow: 1_000_000, MaxTokens: 128_000, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
 		{ID: "claude-opus-4-6", Provider: "anthropic", ContextWindow: 200_000, MaxTokens: 32_000, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
 		{ID: "claude-sonnet-4-6", Provider: "anthropic", ContextWindow: 200_000, MaxTokens: 16_000, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
 		{ID: "claude-haiku-4-5-20251001", Provider: "anthropic", ContextWindow: 200_000, MaxTokens: 8_192, Reasoning: false, Vision: true, TokenizerID: "cl100k_base"},
@@ -154,12 +159,30 @@ func SeedDefaultModels(r *InMemoryRegistry) {
 
 	// OpenAI models
 	for _, s := range []ModelSpec{
+		{ID: "gpt-6.3-astra", Provider: "openai", ContextWindow: 1_050_000, MaxTokens: 128_000, Reasoning: true, Vision: true, TokenizerID: "o200k_base"},
+		{ID: "gpt-6.2-sol", Provider: "openai", ContextWindow: 1_050_000, MaxTokens: 128_000, Reasoning: true, Vision: true, TokenizerID: "o200k_base"},
+		{ID: "gpt-6.1-terra", Provider: "openai", ContextWindow: 1_050_000, MaxTokens: 128_000, Reasoning: true, Vision: true, TokenizerID: "o200k_base"},
+		{ID: "gpt-6-luna", Provider: "openai", ContextWindow: 1_050_000, MaxTokens: 128_000, Reasoning: true, Vision: true, TokenizerID: "o200k_base"},
+		{ID: "gpt-5.6", Provider: "openai", ContextWindow: 1_050_000, MaxTokens: 128_000, Reasoning: true, Vision: true, TokenizerID: "o200k_base"},
 		{ID: "gpt-5.5", Provider: "openai", ContextWindow: 1_050_000, MaxTokens: 128_000, Reasoning: true, Vision: true, TokenizerID: "o200k_base"},
 		{ID: "gpt-5.4", Provider: "openai", ContextWindow: 1_000_000, MaxTokens: 100_000, Reasoning: true, Vision: true, TokenizerID: "o200k_base"},
 		{ID: "gpt-5.2", Provider: "openai", ContextWindow: 256_000, MaxTokens: 64_000, Reasoning: true, Vision: true, TokenizerID: "o200k_base"},
 		{ID: "gpt-4o", Provider: "openai", ContextWindow: 128_000, MaxTokens: 16_384, Reasoning: false, Vision: true, TokenizerID: "o200k_base"},
 		{ID: "o3", Provider: "openai", ContextWindow: 200_000, MaxTokens: 100_000, Reasoning: true, Vision: true, TokenizerID: "o200k_base"},
 		{ID: "o4-mini", Provider: "openai", ContextWindow: 200_000, MaxTokens: 100_000, Reasoning: true, Vision: true, TokenizerID: "o200k_base"},
+	} {
+		r.Register(s)
+	}
+
+	// Gemini models
+	for _, s := range []ModelSpec{
+		{ID: "gemini-4-carbon", Provider: "gemini", ContextWindow: 1_000_000, MaxTokens: 65_536, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
+		{ID: "gemini-4-neon", Provider: "gemini", ContextWindow: 1_000_000, MaxTokens: 65_536, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
+		{ID: "gemini-helium", Provider: "gemini", ContextWindow: 1_000_000, MaxTokens: 65_536, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
+		{ID: "gemini-4-hydrogen", Provider: "gemini", ContextWindow: 1_000_000, MaxTokens: 65_536, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
+		{ID: "gemini-3.8-flash", Provider: "gemini", ContextWindow: 1_048_576, MaxTokens: 65_536, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
+		{ID: "gemini-3.1-pro-preview", Provider: "gemini", ContextWindow: 1_048_576, MaxTokens: 65_536, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
+		{ID: "gemini-3.1-flash-lite", Provider: "gemini", ContextWindow: 1_048_576, MaxTokens: 65_536, Reasoning: true, Vision: true, TokenizerID: "cl100k_base"},
 	} {
 		r.Register(s)
 	}

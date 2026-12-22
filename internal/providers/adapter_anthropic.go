@@ -58,8 +58,9 @@ func (a *AnthropicAdapter) ToRequest(req ChatRequest) ([]byte, http.Header, erro
 	h.Set("x-api-key", a.provider.apiKey)
 	h.Set("anthropic-version", anthropicAPIVersion)
 
-	// Add beta header for interleaved thinking
-	if _, hasThinking := body["thinking"]; hasThinking {
+	// Add beta header for legacy interleaved thinking only when type == "enabled".
+	// Adaptive thinking (Claude 4.7+ / 5.x) must not send this legacy beta header.
+	if thinking, ok := body["thinking"].(map[string]any); ok && thinking["type"] == "enabled" {
 		h.Set("anthropic-beta", "interleaved-thinking-2025-05-14")
 	}
 

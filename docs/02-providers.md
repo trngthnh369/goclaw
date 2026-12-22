@@ -83,33 +83,34 @@ Supported price units: input, output, cache read, cache write, reasoning, reques
 
 | Provider | Type | Configuration | Default Model |
 |----------|------|----------|---------------|
-| **anthropic** | Native HTTP + SSE | API key required | `claude-sonnet-4-5-20250929` |
+| **anthropic** | Native HTTP + SSE | API key required | `claude-sonnet-5-6` |
 | **claude_cli** | stdio subprocess + MCP | Binary path (default: `claude`) | `sonnet` |
-| **codex** | OAuth Responses API | OAuth token source | `gpt-5.5` |
+| **codex** | OAuth Responses API | OAuth token source | `gpt-6.2-sol` |
 | **acp** | JSON-RPC 2.0 subagents | Binary + workspace dir | `claude` |
-| **dashscope** | OpenAI-compat wrapper | API key + custom models | `qwen3-max` |
+| **dashscope** | OpenAI-compat wrapper | API key + custom models | `qwen4-max` |
 | **openai** (+ 10+ variants) | OpenAI-compatible | API key + endpoint URL | Model-specific |
 
 ### OpenAI-Compatible Providers
 
 | Provider | API Base | Default Model | Notes |
 |----------|----------|---------------|-------|
-| openai | `https://api.openai.com/v1` | `gpt-4o` | |
-| openrouter | `https://openrouter.ai/api/v1` | `anthropic/claude-sonnet-4-5-20250929` | Model must contain `/` |
+| openai | `https://api.openai.com/v1` | `gpt-6.2-sol` | |
+| openrouter | `https://openrouter.ai/api/v1` | `anthropic/claude-sonnet-5-6` | Model must contain `/` |
 | groq | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` | |
-| deepseek | `https://api.deepseek.com/v1` | `deepseek-chat` | |
-| gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-2.0-flash` | Skips empty content fields |
+| deepseek | `https://api.deepseek.com/v1` | `deepseek-v4-pro` | |
+| gemini | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-3.8-flash` | Skips empty content fields |
 | mistral | `https://api.mistral.ai/v1` | `mistral-large-latest` | |
-| xai | `https://api.x.ai/v1` | `grok-3-mini` | |
-| minimax | `https://api.minimax.io/v1` | `MiniMax-M2.5` | Uses custom chat path |
+| xai | `https://api.x.ai/v1` | `grok-4.7` | |
+| minimax | `https://api.minimax.io/v1` | `MiniMax-M4` | Uses custom chat path |
 | cohere | `https://api.cohere.ai/compatibility/v1` | `command-a` | |
 | perplexity | `https://api.perplexity.ai` | `sonar-pro` | |
 | ollama | `http://localhost:11434/v1` | `llama3.3` | Local/configurable |
-| bailian | `https://coding-intl.dashscope.aliyuncs.com/v1` | `qwen3.5-plus` | Alibaba Coding API |
-| zai | `https://api.z.ai/api/paas/v4` | `glm-5` | |
-| zai-coding | `https://api.z.ai/api/coding/paas/v4` | `glm-5` | |
-| byteplus | `https://ark.ap-southeast.bytepluses.com/api/v3` | `seed-2-0-lite-260228` | Seed 2.0 models |
-| byteplus_coding | `https://ark.ap-southeast.bytepluses.com/api/coding/v3` | `seed-2-0-lite-260228` | Seed 2.0 Coding Plan |
+| bailian | `https://coding-intl.dashscope.aliyuncs.com/v1` | `qwen3.7-plus` | Alibaba Coding API |
+| zai | `https://api.z.ai/api/paas/v4` | `glm-5.4` | |
+| zai-coding | `https://api.z.ai/api/coding/paas/v4` | `glm-5.4` | |
+| byteplus | `https://ark.ap-southeast.bytepluses.com/api/v3` | `Seed-2.1` | Seed 2.1 models |
+| byteplus_coding | `https://ark.ap-southeast.bytepluses.com/api/coding/v3` | `Seed-2.1` | Seed 2.1 Coding Plan |
+| kimi_coding | `https://api.kimi.com/coding/v1` | `k3.1-pro` | Requires fixed User-Agent |
 
 ---
 
@@ -341,7 +342,7 @@ Two providers for the Alibaba Cloud AI ecosystem.
 
 Wraps the OpenAI-compatible provider with a critical override: when tools are present, streaming is disabled. The provider falls back to a single `Chat()` call and synthesizes chunk callbacks to maintain the event flow.
 
-- **Default model**: `qwen3-max`
+- **Default model**: `qwen4-max`
 - **Thinking support**: Custom budget mapping (low=4,096, medium=16,384, high=32,768)
 - **Known limitation**: No simultaneous streaming + tools
 
@@ -349,7 +350,7 @@ Wraps the OpenAI-compatible provider with a critical override: when tools are pr
 
 Standard OpenAI-compatible provider targeting the Alibaba Coding API.
 
-- **Default model**: `qwen3.5-plus`
+- **Default model**: `qwen3.7-plus`
 - **Base URL**: `https://coding-intl.dashscope.aliyuncs.com/v1`
 - **Catalog source**: hardcoded because the Coding API does not expose a standard `/v1/models` endpoint
 
@@ -578,9 +579,10 @@ Claude CLI executes tools natively (filesystem, exec, web, memory). GoClaw forwa
 ### Model Aliases
 
 Like the Anthropic provider, Claude CLI supports short aliases:
-- `opus` → `claude-opus-4-6`
-- `sonnet` → `claude-sonnet-4-6`
-- `haiku` → `claude-haiku-4-5-20251001`
+- `opus` → `claude-opus-5-6`
+- `sonnet` → `claude-sonnet-5-6`
+- `haiku` → `claude-haiku-5-5`
+- `fable` → `claude-fable-5-2`
 
 ### MCP Configuration
 
@@ -599,7 +601,7 @@ Claude CLI inherits thinking support from the underlying Claude model. Thinking 
 
 ## 12. Codex Provider
 
-The Codex provider integrates with OpenAI's ChatGPT Responses API (OAuth-based), defaulting to `gpt-5.5` through the chatgpt.com backend. Unlike standard OpenAI endpoints, Codex uses OAuth token refresh and a custom response format with "phase" markers.
+The Codex provider integrates with OpenAI's ChatGPT Responses API (OAuth-based), defaulting to `gpt-6.2-sol` through the chatgpt.com backend. Unlike standard OpenAI endpoints, Codex uses OAuth token refresh and a custom response format with "phase" markers.
 
 ### Configuration
 
@@ -610,7 +612,7 @@ tokenSource := &MyTokenSource{} // implements TokenSource interface
 provider := NewCodexProvider("codex", tokenSource, "", "")
 // or specify custom API base and model:
 provider := NewCodexProvider("codex", tokenSource,
-  "https://chatgpt.com/backend-api", "gpt-5.5")
+  "https://chatgpt.com/backend-api", "gpt-6.2-sol")
 ```
 
 ### API Endpoint
@@ -629,7 +631,7 @@ Codex returns structured responses with phase markers:
 ```json
 {
   "id": "...",
-  "model": "gpt-5.5",
+  "model": "gpt-6.2-sol",
   "choices": [{
     "message": {
       "role": "assistant",

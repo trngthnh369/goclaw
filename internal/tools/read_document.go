@@ -58,8 +58,8 @@ var documentProviderPriority = []string{"gemini", "anthropic", "claude-cli", "op
 // documentModelDefaults maps provider names to preferred document-capable models.
 // Empty string lets the provider pick its own default model.
 var documentModelDefaults = map[string]string{
-	"gemini":     "gemini-2.5-flash",
-	"openrouter": "google/gemini-2.5-flash",
+	"gemini":     "gemini-3.8-flash",
+	"openrouter": "google/gemini-3.8-flash",
 	"claude-cli": "",
 	"dashscope":  "qwen-vl-max",
 }

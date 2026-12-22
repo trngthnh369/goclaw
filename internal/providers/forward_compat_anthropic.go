@@ -6,7 +6,7 @@ import (
 )
 
 // anthropicVersionRe matches versioned Claude model IDs like "claude-opus-4-7-20260501".
-var anthropicVersionRe = regexp.MustCompile(`^(claude-(?:opus|sonnet|haiku)-\d+)-(\d+)(.*)$`)
+var anthropicVersionRe = regexp.MustCompile(`^(claude-(?:opus|sonnet|haiku|fable)-\d+)-(\d+)(.*)$`)
 
 // AnthropicForwardCompat resolves unknown Claude models by cloning from prior versions.
 type AnthropicForwardCompat struct{}

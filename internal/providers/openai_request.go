@@ -69,7 +69,7 @@ func (p *OpenAIProvider) buildRequestBody(model string, req ChatRequest, stream 
 		// kimi-k2-turbo-preview), assistant tool-call messages MUST carry
 		// reasoning_content even if empty — otherwise upstream returns 400 "thinking
 		// is enabled but reasoning_content is missing in assistant tool call message".
-		if m.Role == "assistant" && openAIWireAssistantReasoningContent(model) {
+		if m.Role == "assistant" && (p.providerType == "kimi_coding" || openAIWireAssistantReasoningContent(model)) {
 			switch {
 			case m.Thinking != "":
 				msg["reasoning_content"] = m.Thinking
@@ -210,7 +210,7 @@ func (p *OpenAIProvider) buildRequestBody(model string, req ChatRequest, stream 
 				slog.Debug("max_tokens clamped to 4096 for Fireworks non-streaming request", "provider", p.name, "model", model)
 			}
 		}
-		if strings.HasPrefix(capabilityModel, "gpt-5") || strings.HasPrefix(capabilityModel, "o1") || strings.HasPrefix(capabilityModel, "o3") || strings.HasPrefix(capabilityModel, "o4") {
+		if strings.HasPrefix(capabilityModel, "gpt-6") || strings.HasPrefix(capabilityModel, "gpt-5") || strings.HasPrefix(capabilityModel, "o1") || strings.HasPrefix(capabilityModel, "o3") || strings.HasPrefix(capabilityModel, "o4") || strings.HasPrefix(capabilityModel, "o5") {
 			body["max_completion_tokens"] = v
 		} else {
 			body["max_tokens"] = v
@@ -219,9 +219,10 @@ func (p *OpenAIProvider) buildRequestBody(model string, req ChatRequest, stream 
 	if v, ok := req.Options[OptTemperature]; ok {
 		// Certain model families don't support custom temperature (locked to default).
 		// This is a model-level constraint, not provider-specific — applies to both OpenAI and Azure.
-		// Note: gpt-5.X flagship models (gpt-5.1, gpt-5.4, gpt-5.5) DO support temperature;
+		// Note: gpt-6 models are native reasoning models and reject custom temperature;
+		// gpt-5.X flagship models (gpt-5.1, gpt-5.4, gpt-5.5) DO support temperature;
 		// only the mini/nano reasoning variants reject it.
-		skipTemp := strings.HasPrefix(capabilityModel, "gpt-5-mini") || strings.HasPrefix(capabilityModel, "gpt-5-nano") || strings.HasPrefix(capabilityModel, "o1") || strings.HasPrefix(capabilityModel, "o3") || strings.HasPrefix(capabilityModel, "o4")
+		skipTemp := strings.HasPrefix(capabilityModel, "gpt-6") || strings.HasPrefix(capabilityModel, "gpt-5-mini") || strings.HasPrefix(capabilityModel, "gpt-5-nano") || strings.HasPrefix(capabilityModel, "o1") || strings.HasPrefix(capabilityModel, "o3") || strings.HasPrefix(capabilityModel, "o4") || strings.HasPrefix(capabilityModel, "o5")
 		// Kimi Coding rejects any temperature override — `invalid temperature: only
 		// 1 is allowed for this model`. Skip sending so the upstream applies its
 		// own default (1). Matches the model-locked behavior of o1/o3/o4.
@@ -334,7 +335,7 @@ func openAIModelSupportsReasoningEffort(model string) bool {
 		return true
 	}
 	fam := strings.ToLower(modelFamily(model))
-	for _, prefix := range []string{"gpt-5", "o1", "o3", "o4"} {
+	for _, prefix := range []string{"gpt-6", "gpt-5", "o1", "o3", "o4", "o5"} {
 		if strings.HasPrefix(fam, prefix) {
 			return true
 		}
@@ -391,7 +392,7 @@ func openAIWireAssistantReasoningContent(model string) bool {
 	if strings.Contains(fam, "deepseek") || strings.Contains(full, "deepseek") {
 		return true
 	}
-	if strings.Contains(fam, "kimi") || strings.Contains(full, "kimi") {
+	if strings.Contains(fam, "kimi") || strings.Contains(full, "kimi") || strings.HasPrefix(fam, "k3") {
 		return true
 	}
 	return false

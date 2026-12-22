@@ -65,7 +65,13 @@ describe("Desktop PROVIDER_MODEL_CATALOG (static fallback)", () => {
   it("MiniMax has at least 2 models", () => {
     expect(PROVIDER_MODEL_CATALOG.minimax.length).toBeGreaterThanOrEqual(2);
     const ids = PROVIDER_MODEL_CATALOG.minimax.map((m) => m.value);
+    expect(ids).toContain("speech-2.8-hd");
     expect(ids).toContain("speech-02-hd");
     expect(ids).toContain("speech-02-turbo");
+  });
+
+  it("Gemini includes latest TTS model", () => {
+    const ids = PROVIDER_MODEL_CATALOG.gemini.map((m) => m.value);
+    expect(ids).toContain("gemini-3.8-flash-tts");
   });
 });

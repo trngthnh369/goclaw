@@ -317,19 +317,18 @@ func TestAnthropicForwardCompatResolveVersioned(t *testing.T) {
 	resolver := &AnthropicForwardCompat{}
 	registry.RegisterResolver("anthropic", resolver)
 
-	// Try to resolve claude-opus-4-7 which doesn't exist directly
-	// Should find claude-opus-4-6 as a template
-	resolved := registry.Resolve("anthropic", "claude-opus-4-7")
+	// claude-opus-4-7 is now seeded directly (1M context); verify forward-compat
+	// resolves claude-opus-4-8 from claude-opus-4-7.
+	resolved := registry.Resolve("anthropic", "claude-opus-4-8")
 
 	if resolved == nil {
 		t.Fatal("expected forward-compat resolution, got nil")
 	}
-	if resolved.ID != "claude-opus-4-7" {
-		t.Errorf("expected ID=claude-opus-4-7, got %s", resolved.ID)
+	if resolved.ID != "claude-opus-4-8" {
+		t.Errorf("expected ID=claude-opus-4-8, got %s", resolved.ID)
 	}
-	// Should inherit from claude-opus-4-6
-	if resolved.ContextWindow != 200_000 {
-		t.Errorf("expected ContextWindow=200000 from template, got %d", resolved.ContextWindow)
+	if resolved.ContextWindow != 1_000_000 {
+		t.Errorf("expected ContextWindow=1000000 from template, got %d", resolved.ContextWindow)
 	}
 }
 
@@ -485,5 +484,56 @@ func TestCloneFromTemplatePatchZeroValuesIgnored(t *testing.T) {
 	}
 	if cloned.Cost.InputPer1M != 1.0 {
 		t.Errorf("expected InputPer1M=1.0 (unchanged), got %f", cloned.Cost.InputPer1M)
+	}
+}
+
+func TestSeedDefaultModels_Latest2026Q4(t *testing.T) {
+	registry := NewInMemoryRegistry()
+
+	for _, tc := range []struct {
+		provider string
+		id       string
+	}{
+		{"anthropic", "claude-opus-5-6"},
+		{"anthropic", "claude-sonnet-5-6"},
+		{"anthropic", "claude-fable-5-2"},
+		{"anthropic", "claude-haiku-5-5"},
+		{"openai", "gpt-6.3-astra"},
+		{"openai", "gpt-6.2-sol"},
+		{"gemini", "gemini-4-neon"},
+		{"gemini", "gemini-3.8-flash"},
+	} {
+		if got := registry.Resolve(tc.provider, tc.id); got == nil {
+			t.Errorf("expected seeded %s/%s, got nil", tc.provider, tc.id)
+		}
+	}
+}
+
+func TestAnthropicForwardCompatResolveFable(t *testing.T) {
+	registry := NewInMemoryRegistry()
+	registry.RegisterResolver("anthropic", &AnthropicForwardCompat{})
+
+	resolved := registry.Resolve("anthropic", "claude-fable-5-3")
+	if resolved == nil {
+		t.Fatal("expected forward-compat resolution for claude-fable-5-3, got nil")
+	}
+	if resolved.ContextWindow != 1_000_000 {
+		t.Errorf("expected ContextWindow=1000000 from claude-fable-5-2, got %d", resolved.ContextWindow)
+	}
+}
+
+func TestOpenAIForwardCompatResolveGPT6(t *testing.T) {
+	registry := NewInMemoryRegistry()
+	registry.RegisterResolver("openai", &OpenAIForwardCompat{})
+
+	resolved := registry.Resolve("openai", "gpt-6.4-preview")
+	if resolved == nil {
+		t.Fatal("expected forward-compat resolution for gpt-6.4-preview, got nil")
+	}
+	if resolved.ContextWindow != 1_050_000 {
+		t.Errorf("expected ContextWindow=1050000 from gpt-6.2-sol, got %d", resolved.ContextWindow)
+	}
+	if resolved.MaxTokens != 128_000 {
+		t.Errorf("expected MaxTokens=128000 from gpt-6.2-sol, got %d", resolved.MaxTokens)
 	}
 }
