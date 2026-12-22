@@ -29,12 +29,12 @@ var imageGenProviderPriority = []string{"openrouter", "gemini", "openai", "minim
 
 // imageGenModelDefaults maps provider names to default image generation models.
 var imageGenModelDefaults = map[string]string{
-	"openrouter": "google/gemini-2.5-flash-image",
-	"openai":     "gpt-image-1.5",
-	"gemini":     "gemini-2.5-flash-image",
-	"minimax":    "image-01",
-	"dashscope":  "wan2.6-image",
-	"byteplus":   "seedream-5-0-260128",
+	"openrouter": "google/gemini-3.1-flash-image",
+	"openai":     "gpt-image-2",
+	"gemini":     "gemini-3.1-flash-image",
+	"minimax":    "MiniMax-H3-Image",
+	"dashscope":  "wan2.7-image-pro",
+	"byteplus":   "dola-seedream-5.5",
 }
 
 // CreateImageTool generates images using an image generation API.

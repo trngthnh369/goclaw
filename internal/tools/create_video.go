@@ -19,10 +19,10 @@ var videoGenProviderPriority = []string{"gemini", "minimax", "openrouter", "byte
 
 // videoGenModelDefaults maps provider names to default video generation models.
 var videoGenModelDefaults = map[string]string{
-	"gemini":     "veo-3.1-lite-generate-preview",
-	"minimax":    "MiniMax-Hailuo-2.3",
-	"openrouter": "google/veo-3.1-lite-generate-preview",
-	"byteplus":   "seedance-1-5-pro",
+	"gemini":     "veo-3.1-generate-001",
+	"minimax":    "MiniMax-H3",
+	"openrouter": "google/veo-3.1-generate-001",
+	"byteplus":   "dreamina-seedance-2.6",
 }
 
 // maxImageToVideoBytes is the maximum image file size for image-to-video (20 MB).

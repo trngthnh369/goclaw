@@ -44,13 +44,24 @@ type ModelInfo struct {
 // DefaultRegistry provides built-in model prefix -> info mappings.
 // Extend at runtime via RegisterModel().
 var DefaultRegistry = map[string]ModelInfo{
-	"claude-":   {TokenizerCL100K, 200_000},
-	"gpt-4o":    {TokenizerO200K, 128_000},
-	"gpt-4":     {TokenizerCL100K, 128_000},
-	"gpt-5.5":   {TokenizerO200K, 1_050_000},
-	"gpt-5":     {TokenizerO200K, 1_000_000},
-	"qwen-":     {TokenizerCL100K, 128_000},
-	"deepseek-": {TokenizerCL100K, 128_000},
+	"claude-opus-5":   {TokenizerCL100K, 1_000_000},
+	"claude-sonnet-5": {TokenizerCL100K, 1_000_000},
+	"claude-fable-5":  {TokenizerCL100K, 1_000_000},
+	"claude-haiku-5":  {TokenizerCL100K, 1_000_000},
+	"claude-opus-4-7": {TokenizerCL100K, 1_000_000},
+	"claude-":         {TokenizerCL100K, 200_000},
+	"gpt-4o":          {TokenizerO200K, 128_000},
+	"gpt-4":           {TokenizerCL100K, 128_000},
+	"gpt-6":           {TokenizerO200K, 1_050_000},
+	"gpt-5.5":         {TokenizerO200K, 1_050_000},
+	"gpt-5":           {TokenizerO200K, 1_000_000},
+	"gemini-":         {TokenizerCL100K, 1_000_000},
+	"qwen4":           {TokenizerCL100K, 1_000_000},
+	"qwen3.7":         {TokenizerCL100K, 1_000_000},
+	"qwen3.6":         {TokenizerCL100K, 1_000_000},
+	"qwen-":           {TokenizerCL100K, 128_000},
+	"deepseek-v4":     {TokenizerCL100K, 1_000_000},
+	"deepseek-":       {TokenizerCL100K, 128_000},
 }
 
 // PerMessageOverhead is the token overhead per message

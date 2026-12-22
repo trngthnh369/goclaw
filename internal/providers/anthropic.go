@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	defaultClaudeModel  = "claude-sonnet-4-5-20250929"
+	defaultClaudeModel  = "claude-sonnet-5-6"
 	anthropicAPIBase    = "https://api.anthropic.com/v1"
 	anthropicAPIVersion = "2023-06-01"
 )
@@ -20,9 +20,10 @@ const (
 // This allows agents configured with aliases (e.g. "opus") to work with the
 // anthropic_native provider, consistent with the Claude CLI provider.
 var claudeModelAliases = map[string]string{
-	"opus":   "claude-opus-4-6",
-	"sonnet": "claude-sonnet-4-6",
-	"haiku":  "claude-haiku-4-5-20251001",
+	"opus":   "claude-opus-5-6",
+	"sonnet": "claude-sonnet-5-6",
+	"haiku":  "claude-haiku-5-5",
+	"fable":  "claude-fable-5-2",
 }
 
 // resolveAnthropicModel expands a short alias to a full model ID, or returns the input unchanged.
@@ -178,9 +179,10 @@ func (p *AnthropicProvider) doRequest(ctx context.Context, body any) (io.ReadClo
 	httpReq.Header.Set("x-api-key", p.apiKey)
 	httpReq.Header.Set("anthropic-version", anthropicAPIVersion)
 
-	// Add beta header for interleaved thinking when thinking is enabled
+	// Add beta header for legacy interleaved thinking only when type == "enabled".
+	// Adaptive thinking (Claude 4.7+ / 5.x) must not send this legacy beta header.
 	if bodyMap, ok := body.(map[string]any); ok {
-		if _, hasThinking := bodyMap["thinking"]; hasThinking {
+		if thinking, ok := bodyMap["thinking"].(map[string]any); ok && thinking["type"] == "enabled" {
 			httpReq.Header.Set("anthropic-beta", "interleaved-thinking-2025-05-14")
 		}
 	}

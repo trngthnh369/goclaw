@@ -55,7 +55,7 @@ func (t *SpawnTool) Parameters() map[string]any {
 			},
 			"model": map[string]any{
 				"type":        "string",
-				"description": "Optional model override (e.g. 'anthropic/claude-sonnet-4-5-20250929')",
+				"description": "Optional model override (e.g. 'anthropic/claude-sonnet-5-6')",
 			},
 			"id": map[string]any{
 				"type":        "string",

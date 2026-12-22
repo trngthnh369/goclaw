@@ -52,7 +52,7 @@ export const TTS_PROVIDERS: Record<TtsProviderId, TtsProviderMeta> = {
     id: "gemini",
     title: "Google Gemini",
     color: "#1a73e8",
-    desc: "Gemini 3.1 Flash TTS — 70+ languages, multi-speaker, audio tags (preview)",
+    desc: "Gemini 3.8 Flash TTS — 70+ languages, multi-speaker, audio tags",
   },
 };
 
@@ -90,12 +90,18 @@ export const PROVIDER_MODEL_CATALOG: Record<TtsProviderId, TtsModelOption[]> = {
   ],
   edge: [],
   minimax: [
+    { value: "speech-2.8-hd", label: "Speech-2.8 HD" },
+    { value: "speech-2.8-turbo", label: "Speech-2.8 Turbo" },
+    { value: "speech-2.6-hd", label: "Speech-2.6 HD" },
+    { value: "speech-2.6-turbo", label: "Speech-2.6 Turbo" },
     { value: "speech-02-hd", label: "Speech-02 HD" },
     { value: "speech-02-turbo", label: "Speech-02 Turbo" },
     { value: "speech-01-hd", label: "Speech-01 HD" },
     { value: "speech-01-turbo", label: "Speech-01 Turbo" },
   ],
   gemini: [
+    { value: "gemini-3.8-flash-tts", label: "Gemini 3.8 Flash TTS" },
+    { value: "gemini-3.8-flash-lite-tts", label: "Gemini 3.8 Flash Lite TTS" },
     { value: "gemini-3.1-flash-tts-preview", label: "Gemini 3.1 Flash TTS (preview)" },
     { value: "gemini-2.5-flash-preview-tts", label: "Gemini 2.5 Flash TTS (preview)" },
     { value: "gemini-2.5-pro-preview-tts", label: "Gemini 2.5 Pro TTS (preview)" },

@@ -38,6 +38,29 @@ func TestLookupReasoningCapability(t *testing.T) {
 	if capability.DefaultEffort != "medium" {
 		t.Fatalf("gpt-5.5 default_effort = %q, want medium", capability.DefaultEffort)
 	}
+
+	capability = LookupReasoningCapability("gpt-6.2-sol")
+	if capability == nil {
+		t.Fatal("LookupReasoningCapability(gpt-6.2-sol) = nil, want capability")
+	}
+	if !capability.Supports("none") || !capability.Supports("xhigh") {
+		t.Fatalf("gpt-6.2-sol levels = %#v, want none..xhigh", capability.Levels)
+	}
+	if capability.DefaultEffort != "medium" {
+		t.Fatalf("gpt-6.2-sol default_effort = %q, want medium", capability.DefaultEffort)
+	}
+
+	capability = LookupReasoningCapability("gpt-6.3-astra")
+	if capability == nil {
+		t.Fatal("LookupReasoningCapability(gpt-6.3-astra) = nil, want capability")
+	}
+	if capability.Supports("none") {
+		t.Fatalf("gpt-6.3-astra must not support none; levels = %#v", capability.Levels)
+	}
+	decision := ResolveReasoningDecision(testThinkingProvider{thinking: true}, "gpt-6.3-astra", "none", "downgrade", "reasoning")
+	if decision.EffectiveEffort != "off" {
+		t.Fatalf("gpt-6.3-astra downgrade(none) = %q, want off", decision.EffectiveEffort)
+	}
 }
 
 func TestResolveReasoningDecisionDowngradesUnsupportedEffort(t *testing.T) {

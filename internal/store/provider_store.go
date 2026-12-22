@@ -43,13 +43,13 @@ const (
 	// BytePlus ModelArk defaults.
 	BytePlusDefaultAPIBase       = "https://ark.ap-southeast.bytepluses.com/api/v3"
 	BytePlusCodingDefaultAPIBase = "https://ark.ap-southeast.bytepluses.com/api/coding/v3"
-	BytePlusDefaultModel         = "seed-2-0-lite-260228"
+	BytePlusDefaultModel         = "Seed-2.1"
 
 	// Kimi Coding defaults. The upstream requires a fixed User-Agent on every
 	// request — handled by the runtime in cmd/gateway_providers.go via
 	// OpenAIProvider.WithExtraHeaders.
 	KimiCodingDefaultAPIBase   = "https://api.kimi.com/coding/v1"
-	KimiCodingDefaultModel     = "kimi-k2-turbo-preview"
+	KimiCodingDefaultModel     = "k3.1-pro"
 	KimiCodingRequiredUserAgent = "claude-code/0.1.0"
 )
 

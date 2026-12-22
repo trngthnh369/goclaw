@@ -81,9 +81,14 @@ func TestModelContextWindow(t *testing.T) {
 		want  int
 	}{
 		{"claude-sonnet-4-5-20250929", 200_000},
+		{"claude-sonnet-5-6", 1_000_000},
 		{"gpt-4o-mini", 128_000},
+		{"gpt-6.2-sol", 1_050_000},
 		{"gpt-5.5", 1_050_000},
 		{"gpt-5.4", 1_000_000},
+		{"gemini-3.8-flash", 1_000_000},
+		{"qwen4-max", 1_000_000},
+		{"deepseek-v4-pro", 1_000_000},
 		{"unknown-model", 200_000}, // conservative default
 	}
 	for _, tt := range tests {

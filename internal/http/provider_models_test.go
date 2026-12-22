@@ -95,24 +95,141 @@ func TestProvidersHandlerListProviderModelsChatGPTOAuthIncludesReasoningMetadata
 		t.Fatalf("reasoning_defaults.effort = %q, want high", result.ReasoningDefaults.Effort)
 	}
 
-	var found bool
+	var foundSol, foundAstra, found55 bool
 	for _, model := range result.Models {
-		if model.ID != "gpt-5.5" {
-			continue
-		}
-		found = true
-		if model.Reasoning == nil {
-			t.Fatal("gpt-5.5 reasoning = nil, want capability metadata")
-		}
-		if model.Reasoning.DefaultEffort != "medium" {
-			t.Fatalf("gpt-5.5 default_effort = %q, want medium", model.Reasoning.DefaultEffort)
-		}
-		if got := model.Reasoning.Levels; len(got) != 5 || got[4] != "xhigh" {
-			t.Fatalf("gpt-5.5 levels = %#v, want none..xhigh", got)
+		switch model.ID {
+		case "gpt-6.2-sol":
+			foundSol = true
+			if model.Reasoning == nil {
+				t.Fatal("gpt-6.2-sol reasoning = nil, want capability metadata")
+			}
+			if model.Reasoning.DefaultEffort != "medium" {
+				t.Fatalf("gpt-6.2-sol default_effort = %q, want medium", model.Reasoning.DefaultEffort)
+			}
+			if got := model.Reasoning.Levels; len(got) != 5 || got[0] != "none" || got[4] != "xhigh" {
+				t.Fatalf("gpt-6.2-sol levels = %#v, want none..xhigh", got)
+			}
+		case "gpt-6.3-astra":
+			foundAstra = true
+			if model.Reasoning == nil {
+				t.Fatal("gpt-6.3-astra reasoning = nil, want capability metadata")
+			}
+			if model.Reasoning.DefaultEffort != "medium" {
+				t.Fatalf("gpt-6.3-astra default_effort = %q, want medium", model.Reasoning.DefaultEffort)
+			}
+			if model.Reasoning.Supports("none") {
+				t.Fatalf("gpt-6.3-astra must not support none; levels = %#v", model.Reasoning.Levels)
+			}
+			if got := model.Reasoning.Levels; len(got) != 4 || got[0] != "low" || got[3] != "xhigh" {
+				t.Fatalf("gpt-6.3-astra levels = %#v, want low..xhigh", got)
+			}
+		case "gpt-5.5":
+			found55 = true
+			if model.Reasoning == nil {
+				t.Fatal("gpt-5.5 reasoning = nil, want capability metadata")
+			}
+			if model.Reasoning.DefaultEffort != "medium" {
+				t.Fatalf("gpt-5.5 default_effort = %q, want medium", model.Reasoning.DefaultEffort)
+			}
+			if got := model.Reasoning.Levels; len(got) != 5 || got[4] != "xhigh" {
+				t.Fatalf("gpt-5.5 levels = %#v, want none..xhigh", got)
+			}
 		}
 	}
-	if !found {
+	if !foundSol {
+		t.Fatal("gpt-6.2-sol not found in ChatGPT OAuth model list")
+	}
+	if !foundAstra {
+		t.Fatal("gpt-6.3-astra not found in ChatGPT OAuth model list")
+	}
+	if !found55 {
 		t.Fatal("gpt-5.5 not found in ChatGPT OAuth model list")
+	}
+}
+
+func TestProvidersHandlerListProviderModelsDashScopeIncludesLatestQwen(t *testing.T) {
+	token := setupProvidersAdminToken(t)
+	providerStore := newMockProviderStore()
+	provider := &store.LLMProviderData{
+		BaseModel:    store.BaseModel{ID: uuid.New()},
+		Name:         "dashscope",
+		ProviderType: store.ProviderDashScope,
+		APIKey:       "token",
+		Enabled:      true,
+	}
+	if err := providerStore.CreateProvider(t.Context(), provider); err != nil {
+		t.Fatalf("CreateProvider() error = %v", err)
+	}
+
+	handler := NewProvidersHandler(providerStore, newMockSecretsStore(), nil, "")
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/providers/"+provider.ID.String()+"/models", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status code = %d, want %d, body=%s", w.Code, http.StatusOK, w.Body.String())
+	}
+
+	var result ProviderModelsResponse
+	if err := json.NewDecoder(w.Body).Decode(&result); err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+
+	found := map[string]bool{}
+	for _, m := range result.Models {
+		found[m.ID] = true
+	}
+	for _, want := range []string{"qwen4-max", "qwen3.7-plus"} {
+		if !found[want] {
+			t.Errorf("%q not found in DashScope model list: %#v", want, result.Models)
+		}
+	}
+}
+
+func TestProvidersHandlerListProviderModelsMiniMaxIncludesLatestModels(t *testing.T) {
+	token := setupProvidersAdminToken(t)
+	providerStore := newMockProviderStore()
+	provider := &store.LLMProviderData{
+		BaseModel:    store.BaseModel{ID: uuid.New()},
+		Name:         "minimax",
+		ProviderType: store.ProviderMiniMax,
+		APIKey:       "token",
+		Enabled:      true,
+	}
+	if err := providerStore.CreateProvider(t.Context(), provider); err != nil {
+		t.Fatalf("CreateProvider() error = %v", err)
+	}
+
+	handler := NewProvidersHandler(providerStore, newMockSecretsStore(), nil, "")
+	mux := http.NewServeMux()
+	handler.RegisterRoutes(mux)
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/providers/"+provider.ID.String()+"/models", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+
+	if w.Code != http.StatusOK {
+		t.Fatalf("status code = %d, want %d, body=%s", w.Code, http.StatusOK, w.Body.String())
+	}
+
+	var result ProviderModelsResponse
+	if err := json.NewDecoder(w.Body).Decode(&result); err != nil {
+		t.Fatalf("Decode() error = %v", err)
+	}
+
+	found := map[string]bool{}
+	for _, m := range result.Models {
+		found[m.ID] = true
+	}
+	for _, want := range []string{"MiniMax-M4", "MiniMax-H3", "speech-2.8-hd"} {
+		if !found[want] {
+			t.Errorf("%q not found in MiniMax model list: %#v", want, result.Models)
+		}
 	}
 }
 

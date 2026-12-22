@@ -115,45 +115,99 @@ func TestAnthropicAdapterToRequest_CacheControl(t *testing.T) {
 func TestAnthropicAdapterToRequest_Thinking(t *testing.T) {
 	adapter, _ := NewAnthropicAdapter(ProviderConfig{APIKey: "sk-test"})
 
-	req := ChatRequest{
-		Messages: []Message{{Role: "user", Content: "Think about this"}},
-		Options:  map[string]any{OptThinkingLevel: "high"},
-	}
-	data, headers, err := adapter.ToRequest(req)
-	if err != nil {
-		t.Fatal(err)
-	}
+	t.Run("legacy claude 4.5 uses enabled budget_tokens and beta header", func(t *testing.T) {
+		req := ChatRequest{
+			Model:    "claude-sonnet-4-5-20250929",
+			Messages: []Message{{Role: "user", Content: "Think about this"}},
+			Options:  map[string]any{OptThinkingLevel: "high"},
+		}
+		data, headers, err := adapter.ToRequest(req)
+		if err != nil {
+			t.Fatal(err)
+		}
 
-	// Should have thinking beta header
-	if headers.Get("anthropic-beta") != "interleaved-thinking-2025-05-14" {
-		t.Error("missing anthropic-beta header for thinking")
-	}
+		if headers.Get("anthropic-beta") != "interleaved-thinking-2025-05-14" {
+			t.Error("missing anthropic-beta header for legacy thinking")
+		}
 
-	var body map[string]any
-	json.Unmarshal(data, &body)
+		var body map[string]any
+		json.Unmarshal(data, &body)
 
-	thinking, ok := body["thinking"].(map[string]any)
-	if !ok {
-		t.Fatal("expected thinking config in body")
-	}
-	if thinking["type"] != "enabled" {
-		t.Error("thinking type should be 'enabled'")
-	}
-	budget, _ := thinking["budget_tokens"].(float64)
-	if int(budget) != 32000 {
-		t.Errorf("thinking budget = %v, want 32000 for high level", budget)
-	}
+		thinking, ok := body["thinking"].(map[string]any)
+		if !ok {
+			t.Fatal("expected thinking config in body")
+		}
+		if thinking["type"] != "enabled" {
+			t.Errorf("thinking type = %v, want 'enabled'", thinking["type"])
+		}
+		budget, _ := thinking["budget_tokens"].(float64)
+		if int(budget) != 32000 {
+			t.Errorf("thinking budget = %v, want 32000 for high level", budget)
+		}
+		if _, hasTemp := body["temperature"]; hasTemp {
+			t.Error("temperature should be removed when thinking is enabled")
+		}
+	})
 
-	// Temperature should be removed when thinking is enabled
-	if _, hasTemp := body["temperature"]; hasTemp {
-		t.Error("temperature should be removed when thinking is enabled")
+	for _, model := range []string{"", "claude-sonnet-5-6", "claude-opus-4-7"} {
+		name := model
+		if name == "" {
+			name = "default(claude-sonnet-5-6)"
+		}
+		t.Run("adaptive "+name, func(t *testing.T) {
+			req := ChatRequest{
+				Model:    model,
+				Messages: []Message{{Role: "user", Content: "Think about this"}},
+				Options:  map[string]any{OptThinkingLevel: "high"},
+			}
+			data, headers, err := adapter.ToRequest(req)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if got := headers.Get("anthropic-beta"); got != "" {
+				t.Errorf("adaptive thinking must not set legacy anthropic-beta header, got %q", got)
+			}
+
+			var body map[string]any
+			json.Unmarshal(data, &body)
+
+			thinking, ok := body["thinking"].(map[string]any)
+			if !ok {
+				t.Fatal("expected thinking config in body")
+			}
+			if thinking["type"] != "adaptive" {
+				t.Errorf("thinking type = %v, want 'adaptive'", thinking["type"])
+			}
+			if _, hasBudget := thinking["budget_tokens"]; hasBudget {
+				t.Error("adaptive thinking must not include budget_tokens")
+			}
+			outCfg, ok := body["output_config"].(map[string]any)
+			if !ok || outCfg["effort"] != "high" {
+				t.Errorf("output_config = %#v, want effort=high", body["output_config"])
+			}
+			if maxTok, _ := body["max_tokens"].(float64); int(maxTok) < 16384 {
+				t.Errorf("max_tokens = %v, want >= 16384", body["max_tokens"])
+			}
+			if _, hasTemp := body["temperature"]; hasTemp {
+				t.Error("temperature should be removed when thinking is enabled")
+			}
+		})
 	}
 }
 
 func TestAnthropicAdapterToRequest_SkipsTemperatureForClaude46(t *testing.T) {
 	adapter, _ := NewAnthropicAdapter(ProviderConfig{APIKey: "sk-test"})
 
-	for _, model := range []string{"claude-opus-4-6", "claude-sonnet-4-6", "claude-opus-4-7-20260501"} {
+	for _, model := range []string{
+		"claude-opus-4-6",
+		"claude-sonnet-4-6",
+		"claude-opus-4-7-20260501",
+		"claude-opus-5-6",
+		"claude-sonnet-5-6",
+		"claude-haiku-5-5",
+		"claude-fable-5-2",
+	} {
 		t.Run(model, func(t *testing.T) {
 			req := ChatRequest{
 				Model:    model,

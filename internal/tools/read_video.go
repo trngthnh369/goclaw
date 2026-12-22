@@ -42,8 +42,8 @@ var videoProviderPriority = []string{"gemini", "openrouter"}
 
 // videoModelDefaults maps provider names to preferred video-capable models.
 var videoModelDefaults = map[string]string{
-	"gemini":     "gemini-2.5-flash",
-	"openrouter": "google/gemini-2.5-flash",
+	"gemini":     "gemini-3.8-flash",
+	"openrouter": "google/gemini-3.8-flash",
 }
 
 // ReadVideoTool uses a video-capable provider to analyze video files
