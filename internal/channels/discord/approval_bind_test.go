@@ -73,10 +73,16 @@ func newApprovalServer(t *testing.T, f *approvalFixture) *httptest.Server {
 		case r.Method == http.MethodGet && r.URL.Path == "/channels/thread-1":
 			_, _ = fmt.Fprint(w, `{"id":"thread-1","guild_id":"guild-1","type":0}`)
 		case r.Method == http.MethodGet && r.URL.Path == msgs && r.URL.Query().Get("before") != "":
-			if got := r.URL.Query().Get("limit"); got != "50" {
-				t.Errorf("history limit = %q, want 50", got)
+			switch got := r.URL.Query().Get("limit"); got {
+			case "50":
+				_, _ = fmt.Fprint(w, expand(orEmptyList(f.history)))
+			case "20":
+				// Regular-channel context backfill runs after a draft is bound.
+				_, _ = fmt.Fprint(w, "[]")
+			default:
+				t.Errorf("history limit = %q, want 50 (draft scan) or 20 (channel backfill)", got)
+				_, _ = fmt.Fprint(w, "[]")
 			}
-			_, _ = fmt.Fprint(w, expand(orEmptyList(f.history)))
 		case r.Method == http.MethodGet && r.URL.Path == msgs && r.URL.Query().Get("after") != "":
 			_, _ = fmt.Fprint(w, expand(orEmptyList(f.later)))
 		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, msgs+"/"):

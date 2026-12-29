@@ -19,7 +19,17 @@ import (
 	"github.com/nextlevelbuilder/goclaw/internal/store"
 )
 
-const pairingDebounceTime = 60 * time.Second
+const (
+	pairingDebounceTime    = 60 * time.Second
+	discordChannelCacheTTL = 10 * time.Minute
+	discordChannelCacheMax = 500
+	discordChannelLookupTO = 5 * time.Second
+)
+
+type cachedChannelInfo struct {
+	channel   *discordgo.Channel
+	fetchedAt time.Time
+}
 
 // Channel connects to Discord via the Bot API using gateway events.
 type Channel struct {
@@ -29,6 +39,8 @@ type Channel struct {
 	botUserID       string                      // populated on start
 	placeholders    sync.Map                    // placeholderKey string → messageID string
 	typingCtrls     sync.Map                    // channelID string → *typing.Controller
+	channelCacheMu  sync.RWMutex
+	channelCache    map[string]cachedChannelInfo
 	agentStore      store.AgentStore            // for agent key lookup (nil = writer commands disabled)
 	configPermStore store.ConfigPermissionStore // for group file writer management (nil = writer commands disabled)
 	audioMgr        *audio.Manager              // unified STT via audio.Manager (nil = no STT)
