@@ -33,8 +33,9 @@ func (c *Channel) handleMessage(_ *discordgo.Session, m *discordgo.MessageCreate
 		return
 	}
 
-	// Ignore bot messages
+	// Record other bots/webhooks into pending group history (read-only), then skip reply.
 	if m.Author.Bot {
+		c.recordBotMessageToHistory(ctx, m)
 		return
 	}
 
@@ -99,8 +100,8 @@ func (c *Channel) handleMessage(_ *discordgo.Session, m *discordgo.MessageCreate
 		return
 	}
 
-	// Build content
-	content := m.Content
+	// Build content including resolved mentions, embeds, and forwarded snapshots.
+	content := extractDiscordMessageContent(m.Message, c.botUserID)
 	currentContent := strings.TrimSpace(m.Content)
 	replyToMessageID := ""
 	replyToContent := ""
@@ -109,41 +110,62 @@ func (c *Channel) handleMessage(_ *discordgo.Session, m *discordgo.MessageCreate
 	replyToMediaComplete := false
 	replyToAuthorID := ""
 
+	// Resolve reply target: use gateway payload when available, otherwise fetch via REST.
+	refMsg := m.ReferencedMessage
+	if refMsg == nil && m.MessageReference != nil &&
+		m.MessageReference.Type == discordgo.MessageReferenceTypeDefault &&
+		m.MessageReference.MessageID != "" && c.session != nil {
+		refChannelID := m.MessageReference.ChannelID
+		if refChannelID == "" {
+			refChannelID = m.ChannelID
+		}
+		fetchCtx, cancel := context.WithTimeout(ctx, discordChannelLookupTO)
+		fetched, fetchErr := c.session.ChannelMessage(refChannelID, m.MessageReference.MessageID, discordgo.WithContext(fetchCtx))
+		cancel()
+		if fetchErr != nil {
+			slog.Debug("discord: referenced message lookup failed",
+				"channel_id", refChannelID, "message_id", m.MessageReference.MessageID, "error", fetchErr)
+		} else {
+			refMsg = fetched
+		}
+	}
+
 	// Approval provenance is only trustworthy when the quoted message lives in
 	// the same channel as the reply. Channel IDs are globally unique snowflakes,
 	// so this also pins the guild. Without it a cross-channel message_reference
 	// would let an allowlisted approver "duyệt" bot-authored content that was
 	// never posted in the review channel. Reply context for the LLM is still
 	// built either way — only the approval-evidence fields are withheld.
-	replySameChannel := m.ReferencedMessage != nil &&
-		m.ReferencedMessage.ChannelID == m.ChannelID
+	replySameChannel := refMsg != nil && refMsg.ChannelID == m.ChannelID
 
 	// Build reply context if replying to another message.
-	if m.ReferencedMessage != nil {
+	if refMsg != nil {
 		if replySameChannel {
-			replyToMessageID = m.ReferencedMessage.ID
-			replyToContent = m.ReferencedMessage.Content
-			replyToMediaCount = len(m.ReferencedMessage.Attachments)
+			replyToMessageID = refMsg.ID
+			replyToContent = refMsg.Content
+			replyToMediaCount = len(refMsg.Attachments)
 			replyToMediaComplete = replyToMediaCount == 0
 		} else {
 			slog.Warn("security.discord_cross_channel_reply",
 				"reply_channel_id", m.ChannelID,
-				"referenced_channel_id", m.ReferencedMessage.ChannelID,
+				"referenced_channel_id", refMsg.ChannelID,
 			)
 		}
-		author := "unknown"
-		if m.ReferencedMessage.Author != nil {
-			author = m.ReferencedMessage.Author.Username
-			if replySameChannel {
-				replyToAuthorID = m.ReferencedMessage.Author.ID
-			}
+		if replySameChannel && refMsg.Author != nil {
+			replyToAuthorID = refMsg.Author.ID
 		}
-		body := channels.Truncate(m.ReferencedMessage.Content, 500)
-		replyCtx := fmt.Sprintf("[Replying to %s]\n%s\n[/Replying]", author, body)
-		if content != "" {
-			content = replyCtx + "\n\n" + content
-		} else {
-			content = replyCtx
+		author := discordHistoryAuthorName(refMsg)
+		body := channels.Truncate(extractDiscordMessageContent(refMsg, ""), 500)
+		if body == "" && len(refMsg.Attachments) > 0 {
+			body = formatAttachmentNotes(refMsg.Attachments)
+		}
+		if body != "" {
+			replyCtx := fmt.Sprintf("[Replying to %s]\n%s\n[/Replying]", author, body)
+			if content != "" {
+				content = replyCtx + "\n\n" + content
+			} else {
+				content = replyCtx
+			}
 		}
 	}
 
@@ -155,8 +177,8 @@ func (c *Channel) handleMessage(_ *discordgo.Session, m *discordgo.MessageCreate
 	mediaList := resolveMedia(m.Attachments, maxBytes)
 
 	// Download media from replied-to message and merge (reply first, current second).
-	if m.ReferencedMessage != nil && len(m.ReferencedMessage.Attachments) > 0 {
-		replyMedia := resolveMedia(m.ReferencedMessage.Attachments, maxBytes)
+	if refMsg != nil && len(refMsg.Attachments) > 0 {
+		replyMedia := resolveMedia(refMsg.Attachments, maxBytes)
 		if replySameChannel {
 			mediaDigests := make([]string, 0, len(replyMedia))
 			replyToMediaComplete = len(replyMedia) == replyToMediaCount
@@ -319,40 +341,51 @@ func (c *Channel) handleMessage(_ *discordgo.Session, m *discordgo.MessageCreate
 	}
 
 	// Strip bot @mention from content — it's just the trigger, not meaningful.
-	content = strings.ReplaceAll(content, "<@"+c.botUserID+">", "")
-	content = strings.TrimSpace(content)
-	currentContent = strings.ReplaceAll(currentContent, "<@"+c.botUserID+">", "")
-	currentContent = strings.TrimSpace(currentContent)
-
-	threadBackfill := threadBackfillResult{}
-	if peerKind == "group" && mentioned {
-		threadBackfill = c.backfillThreadHistory(ctx, m, maxBytes)
-		if len(threadBackfill.Media) > 0 {
-			mediaFiles = append(threadBackfill.Media, mediaFiles...)
+	content = stripBotMention(content, c.botUserID)
+	currentContent = stripBotMention(currentContent, c.botUserID)
+	if content == "" {
+		if peerKind == "group" {
+			content = "[mentioned you without additional text — see recent channel context above]"
+		} else {
+			content = "[empty message]"
 		}
 	}
-	hasThreadBackfill := threadBackfill.Context != "" || len(threadBackfill.Media) > 0
+
+	backfill := channelBackfillResult{}
+	if peerKind == "group" && c.HistoryLimit() > 0 {
+		backfill = c.backfillChannelHistory(ctx, m, maxBytes)
+		if len(backfill.Media) > 0 {
+			mediaFiles = append(backfill.Media, mediaFiles...)
+		}
+	}
 
 	// Build final content with group context.
 	finalContent := content
 	if peerKind == "group" {
 		annotated := fmt.Sprintf("[From: %s (<@%s>)]\n%s", senderName, senderID, content)
-		if threadBackfill.Context != "" {
-			annotated = threadBackfill.Context + "\n\n" + annotated
-		}
-		if c.HistoryLimit() > 0 && !hasThreadBackfill {
+		if backfill.Succeeded {
+			var parts []string
+			if gh := c.GroupHistory(); gh != nil {
+				if older := buildUnseenPendingContext(gh.GetEntries(channelID), backfill.SeenIDs); older != "" {
+					parts = append(parts, older)
+				}
+			}
+			if backfill.Context != "" {
+				parts = append(parts, backfill.Context)
+			}
+			parts = append(parts, annotated)
+			finalContent = strings.Join(parts, "\n\n")
+		} else if c.HistoryLimit() > 0 {
 			finalContent = c.GroupHistory().BuildContext(channelID, annotated, c.HistoryLimit())
-		} else {
-			finalContent = annotated
-		}
-		// Collect media from pending history entries (sent before this @mention).
-		// Original filename not retained by CollectMedia; use disk basename so
-		// persistMedia's sanitizer gets a meaningful stem instead of UUID fallback.
-		if !hasThreadBackfill {
+			// Collect media from pending history entries (sent before this message).
+			// Original filename not retained by CollectMedia; use disk basename so
+			// persistMedia's sanitizer gets a meaningful stem instead of UUID fallback.
 			histMediaPaths := c.GroupHistory().CollectMedia(channelID)
 			for _, p := range histMediaPaths {
 				mediaFiles = append(mediaFiles, bus.MediaFile{Path: p, Filename: filepath.Base(p)})
 			}
+		} else {
+			finalContent = annotated
 		}
 	}
 
@@ -377,7 +410,14 @@ func (c *Channel) handleMessage(_ *discordgo.Session, m *discordgo.MessageCreate
 		"placeholder_key":         m.ID, // keyed by inbound message ID for placeholder lookup
 	}
 	if !isDM {
-		if title := c.resolveCachedChannelTitle(channelID); title != "" {
+		title := ""
+		if backfill.Channel != nil && backfill.Channel.Name != "" {
+			title = channels.SanitizeDisplayName(backfill.Channel.Name)
+		}
+		if title == "" {
+			title = c.resolveCachedChannelTitle(channelID)
+		}
+		if title != "" {
 			metadata[tools.MetaChatTitle] = title
 		}
 	}
@@ -564,13 +604,49 @@ func resolveDisplayName(m *discordgo.MessageCreate) string {
 	return m.Author.Username
 }
 
+// recordBotMessageToHistory captures messages from other bots or webhooks into
+// pending group history without sending pairing replies or triggering an agent turn.
+func (c *Channel) recordBotMessageToHistory(ctx context.Context, m *discordgo.MessageCreate) {
+	if c == nil || c.BaseChannel == nil || m == nil || m.Message == nil || m.Author == nil {
+		return
+	}
+	if m.GuildID == "" || c.HistoryLimit() <= 0 || c.GroupHistory() == nil {
+		return
+	}
+	if c.CheckGroupPolicy(ctx, m.Author.ID, m.ChannelID, c.config.GroupPolicy) != channels.PolicyAllow {
+		return
+	}
+	body := extractDiscordMessageContent(m.Message, "")
+	if notes := formatAttachmentNotes(m.Attachments); notes != "" {
+		if body != "" {
+			body += " " + notes
+		} else {
+			body = notes
+		}
+	}
+	if body == "" {
+		return
+	}
+	c.GroupHistory().Record(m.ChannelID, channels.HistoryEntry{
+		Sender:    resolveDisplayName(m) + " [bot]",
+		SenderID:  m.Author.ID,
+		Body:      body,
+		Timestamp: m.Timestamp,
+		MessageID: m.ID,
+	}, c.HistoryLimit())
+}
+
 func (c *Channel) resolveCachedChannelTitle(channelID string) string {
-	if c == nil || c.session == nil || c.session.State == nil || channelID == "" {
+	if c == nil || c.session == nil || channelID == "" {
 		return ""
 	}
-	ch, err := c.session.State.Channel(channelID)
-	if err != nil || ch == nil {
-		return ""
+	if c.session.State != nil {
+		if ch, err := c.session.State.Channel(channelID); err == nil && ch != nil {
+			return channels.SanitizeDisplayName(ch.Name)
+		}
 	}
-	return channels.SanitizeDisplayName(ch.Name)
+	if ch := c.cachedChannelInfo(channelID); ch != nil {
+		return channels.SanitizeDisplayName(ch.Name)
+	}
+	return ""
 }

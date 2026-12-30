@@ -572,8 +572,8 @@ The Discord channel uses the `discordgo` library to connect via the Discord Gate
 - **Mention gating**: `requireMention` default true; bot mention stripped from content
 - **Bot identity**: Fetches `@me` on startup to detect and ignore own messages
 - **Typing indicator**: 9-second keepalive while agent processes
-- **Group history**: Pending message buffer for context when mentioned
-- **Thread backfill**: When the bot is mentioned inside a Discord thread, the channel fetches up to 25 prior thread messages before the triggering message through Discord REST, prepends their text as context, and downloads up to 15 prior attachments for the same inbound media pipeline. This is thread-only, bounded to 5 MB per backfilled file with a 30-second timeout, and gracefully falls back to the current message when Discord lacks `READ_MESSAGE_HISTORY` or the REST request fails.
+- **Group history**: Pending message buffer for context when mentioned, including read-only capture of other bots and webhooks (alerts, embeds, forwarded messages) without triggering replies
+- **Channel & thread context backfill**: In guild channels and threads, the adapter fetches recent messages before the current message via Discord REST (up to 20 messages and 5 unseen attachments in regular channels; up to 25 messages and 15 unseen attachments in threads), bounded to 5 MB per downloaded file, a 30-second timeout, and a 12,000-character text budget. It resolves thread starter messages (`MessageTypeThreadStarterMessage`), embeds, forwarded message snapshots (`MessageSnapshots`), user mentions, and channel topics via a bounded TTL cache. Attachments before the bot's last reply are noted by filename instead of re-downloaded, older pending/summary entries are merged without duplicating overlapping message IDs, and missing `READ_MESSAGE_HISTORY` gracefully falls back to pending history.
 
 ---
 

@@ -715,8 +715,9 @@ func isSafeBitrixEntityToken(s string, maxLen int) bool {
 // session gets, the user's turn and the lead's team announce turn alike.
 func groupChatExtraPrompt() string {
 	return "You are in a GROUP chat (multiple participants), not a private 1-on-1 DM.\n" +
-		"- Messages may include a [Chat messages since your last reply] section with recent group history. Each history line shows \"sender [time]: message\".\n" +
-		"- The current message includes a [From: sender_name] tag identifying who @mentioned you.\n" +
+		"- Messages may include recent group, channel, or thread context blocks (for example [Chat messages since your last reply ...], [Recent Discord channel messages ...], [Discord thread messages ...], or [Thread starter]).\n" +
+		"- The current message includes a [From: sender_name] tag identifying who addressed you.\n" +
+		"- If the user does not explicitly reply to an earlier message and uses implicit references (such as \"this\", \"that issue\", \"the error above\"), infer the subject from the most recent relevant messages in the context block and conversation history. Only ask for clarification when multiple unrelated recent topics make the intent genuinely ambiguous.\n" +
 		"- Keep responses concise and focused; long replies are disruptive in groups.\n" +
 		"- Write like a human. Avoid Markdown tables. Use real line breaks sparingly.\n" +
 		"- Address the group naturally. If the history shows a multi-person conversation, consider the full context before answering."
